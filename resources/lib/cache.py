@@ -26,7 +26,20 @@ class Cache(object):
     if sys.version_info[0] < 3:
       if not isinstance(data, unicode):
         data = unicode(data, 'utf-8')
-    with io.open(self.config_directory + filename, 'w', encoding='utf-8', newline='') as handle:
+    path = self.config_directory + filename
+
+    # No reescribir si el contenido es idéntico
+    if os.path.exists(path):
+      try:
+        with io.open(path, 'r', encoding='utf-8') as handle:
+          same = (handle.read() == data)
+          if same:
+            os.utime(path, None)
+            return
+      except (IOError, ValueError):
+        pass  # ilegible o corrupto: se reescribe
+
+    with io.open(path, 'w', encoding='utf-8', newline='') as handle:
       handle.write(data)
 
   def load(self, filename, cache_minutes = 24*60):

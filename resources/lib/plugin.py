@@ -76,6 +76,10 @@ def play(params):
     program_id = params.get('program_id')
     i = o.get_playback_url(id, stype, program_id)
     LOG('playback info: {}'.format(i))
+
+    if 'deeplink' in i:
+      show_notification('Este contenido solo se puede ver en la app de su plataforma')
+
     playback_url = i['playback_url']
     token = i['token']
     source_type = i['source_type']

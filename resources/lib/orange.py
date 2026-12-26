@@ -87,7 +87,7 @@ class Orange(object):
       if data:
         self.device = json.loads(data)
       device = self.get_preferred_device()
-      if device['id'] != self.device['id']:
+      if device['serial_number'] != self.device['id']:
         self.device['id'] = device['serial_number']
         self.device['type'] = device['type']
         self.cache.save_file(self.username + '_device.json', json.dumps(self.device, ensure_ascii=False))
@@ -258,7 +258,7 @@ class Orange(object):
       return data
 
     def get_entitlements(self):
-      content = self.cache.load_file('entitlements.json')
+      content = self.cache.load('entitlements.json')
       if content:
         data = json.loads(content)
       else:
@@ -1233,6 +1233,9 @@ class Orange(object):
       if stype == 'vod':
         data = self.get_video_playback_url(id)
         LOG('data: {}'.format(data))
+        if data['response'].get('responseElementType') == 'VideoDeeplinkInfo':
+          # Se reproduce en la app de otra plataforma
+          return {'deeplink': data['response']['url']}
         playback_url = data['response']['url']
         token = data['response']['token']
         license_url = data['response']['license_url']
@@ -1514,10 +1517,10 @@ class Orange(object):
       return res
 
     def get_elements(self, external_id, row_id):
-      filename = 'cache/ELEMENT_' + external_id + '_' + row_id + '.json'
-      content = self.cache.load(filename)
-      if content:
-        return json.loads(content)
+      #filename = 'cache/ELEMENT_' + external_id + '_' + row_id + '.json'
+      #content = self.cache.load(filename)
+      #if content:
+      #  return json.loads(content)
 
       subdata = self.get_subscription_info()
       headers = self.net.headers.copy()
@@ -1549,12 +1552,17 @@ class Orange(object):
       data = json.loads(content)
       res = []
       for i in data['elements']:
-        if 'actionsOnEvents' in i:
-          for e in i['actionsOnEvents']:
-            if e['event'] == 'onClick':
-              action = e['action']
-              if action.startswith('/browsing'):
-                res.append({'info':{'title': i['name']}, 'id': action.replace('/browsing/',''), 'type': 'category'})
+        for e in i.get('actionsOnEvents', []):
+          if e['event'] != 'onClick': continue
+          action = e['action']
+          if action.startswith('/browsing/'):
+            ctype = 'category'
+          elif action.startswith('/getRows/'):
+            ctype = 'row'
+          else:
+            continue
+          res.append({'info':{'title': i['name']}, 'id': action.rsplit('/', 1)[-1], 'type': ctype})
+      #self.cache.save_file(filename, json.dumps(res, ensure_ascii=False))
       return res
 
     def get_vod_catalog(self, row_id='Home_Inicio_TVPLAY'):
